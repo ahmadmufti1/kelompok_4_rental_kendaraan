@@ -12,6 +12,9 @@ if ($user instanceof PenyediaJasa):
     $bookingQuery = $db->prepare('SELECT b.*, v.name AS vehicle_name, u.name AS customer_name, p.status AS payment_status, p.method FROM bookings b JOIN vehicles v ON v.id = b.vehicle_id JOIN users u ON u.id = b.user_id JOIN payments p ON p.booking_id = b.id WHERE v.provider_id = ? ORDER BY b.created_at DESC');
     $bookingQuery->execute([$providerId]);
     $providerBookings = $bookingQuery->fetchAll();
+    $promoQuery = $db->prepare('SELECT code, discount_percent, valid_until, active FROM promos WHERE provider_id = ? ORDER BY valid_until DESC, code');
+    $promoQuery->execute([$providerId]);
+    $providerPromos = $promoQuery->fetchAll();
     $verificationQuery = $db->prepare('SELECT verification_status FROM users WHERE id = ?');
     $verificationQuery->execute([$providerId]);
     $verificationStatus = $verificationQuery->fetchColumn();
@@ -23,6 +26,48 @@ if ($user instanceof PenyediaJasa):
     <?php if ($verificationStatus !== Kendaraan::STATUS_VERIFIED): ?>
         <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Status akun rental: <strong><?= e(ucfirst($verificationStatus)) ?></strong>. Admin perlu memverifikasi akun sebelum kendaraan dapat tampil di katalog.</div>
     <?php endif; ?>
+    <section class="mb-8">
+        <h2 class="mb-3 text-lg font-bold text-slate-900">Kode promo Anda</h2>
+        <?php if ($verificationStatus === Kendaraan::STATUS_VERIFIED): ?>
+            <form method="post" action="<?= e(app_url(['halaman' => 'dashboard'])) ?>" class="mb-4 grid gap-3 rounded-lg border border-stone-200 bg-white p-4 sm:grid-cols-3">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="create_promo">
+                <label class="text-sm font-medium text-slate-700">Kode promo
+                    <input name="code" required minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,31}" placeholder="Contoh: HEMAT10" class="mt-1 w-full rounded-md border border-stone-300 px-3 py-2 text-sm">
+                </label>
+                <label class="text-sm font-medium text-slate-700">Diskon (%)
+                    <input name="discount_percent" type="number" min="0.01" max="100" step="0.01" required class="mt-1 w-full rounded-md border border-stone-300 px-3 py-2 text-sm">
+                </label>
+                <label class="text-sm font-medium text-slate-700">Berlaku sampai
+                    <input name="valid_until" type="date" min="<?= e(date('Y-m-d')) ?>" required class="mt-1 w-full rounded-md border border-stone-300 px-3 py-2 text-sm">
+                </label>
+                <p class="text-xs text-slate-500 sm:col-span-3">Kode ini hanya berlaku untuk pemesanan kendaraan milik Anda. Kode promo harus unik di seluruh website.</p>
+                <button class="rounded-md bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-900 sm:col-span-3 sm:justify-self-start" type="submit">Buat kode promo</button>
+            </form>
+        <?php else: ?>
+            <p class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Akun rental perlu terverifikasi sebelum dapat membuat kode promo.</p>
+        <?php endif; ?>
+        <?php if (!$providerPromos): ?>
+            <p class="rounded-lg border border-stone-200 bg-white p-4 text-sm text-slate-500">Anda belum memiliki kode promo.</p>
+        <?php else: ?>
+            <div class="overflow-x-auto rounded-lg border border-stone-200 bg-white">
+                <table class="w-full min-w-[32rem] text-left text-sm">
+                    <thead class="bg-stone-100 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3">Kode</th><th class="px-4 py-3">Diskon</th><th class="px-4 py-3">Berlaku sampai</th><th class="px-4 py-3">Status</th></tr></thead>
+                    <tbody class="divide-y divide-stone-100">
+                    <?php foreach ($providerPromos as $promo): ?>
+                        <?php $isExpired = $promo['valid_until'] < date('Y-m-d'); ?>
+                        <tr>
+                            <td class="px-4 py-3 font-semibold"><?= e($promo['code']) ?></td>
+                            <td class="px-4 py-3"><?= e($promo['discount_percent']) ?>%</td>
+                            <td class="px-4 py-3"><?= e($promo['valid_until']) ?></td>
+                            <td class="px-4 py-3"><?= !$promo['active'] ? 'Nonaktif' : ($isExpired ? 'Kedaluwarsa' : 'Aktif') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
     <section class="mb-8">
         <h2 class="mb-3 text-lg font-bold text-slate-900">Kendaraan terdaftar</h2>
         <?php if (!$providerVehicles): ?>

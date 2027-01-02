@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS promos (
     code TEXT PRIMARY KEY,
     discount_percent REAL NOT NULL CHECK (discount_percent > 0 AND discount_percent <= 100),
     valid_until TEXT NOT NULL,
-    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+    provider_id INTEGER NOT NULL REFERENCES users(id)
 );
 CREATE TABLE IF NOT EXISTS bookings (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -78,4 +79,9 @@ CREATE TABLE IF NOT EXISTS reviews (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 ');
+$promoColumns = $db->query('PRAGMA table_info(promos)')->fetchAll();
+if (!in_array('provider_id', array_column($promoColumns, 'name'), true)) {
+    $db->exec('ALTER TABLE promos ADD COLUMN provider_id INTEGER REFERENCES users(id)');
+}
+$db->exec('CREATE INDEX IF NOT EXISTS promos_provider_validity ON promos(provider_id, active, valid_until)');
 echo "Migrasi SQLite selesai: " . PROJECT_ROOT . DIRECTORY_SEPARATOR . "storage" . DIRECTORY_SEPARATOR . "database.sqlite" . PHP_EOL;

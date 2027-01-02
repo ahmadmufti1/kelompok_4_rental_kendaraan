@@ -36,9 +36,12 @@ try {
     foreach ($vehicles as $vehicle) {
         $insertVehicle->execute($vehicle);
     }
-    $insertPromo = $db->prepare('INSERT OR IGNORE INTO promos (code, discount_percent, valid_until, active) VALUES (?, ?, ?, ?)');
-    $insertPromo->execute(['HEMAT10', 10, '2027-12-31', 1]);
-    $insertPromo->execute(['LIBUR15', 15, '2027-06-30', 1]);
+    $insertPromo = $db->prepare('INSERT OR IGNORE INTO promos (code, discount_percent, valid_until, active, provider_id) VALUES (?, ?, ?, ?, ?)');
+    $insertPromo->execute(['HEMAT10', 10, '2027-12-31', 1, 2]);
+    $insertPromo->execute(['LIBUR15', 15, '2027-06-30', 1, 2]);
+    $assignDemoPromos = $db->prepare('UPDATE promos SET provider_id = ? WHERE code = ? AND provider_id IS NULL');
+    $assignDemoPromos->execute([2, 'HEMAT10']);
+    $assignDemoPromos->execute([2, 'LIBUR15']);
 
     $pastStart = (new DateTimeImmutable('-10 days'))->format('Y-m-d');
     $pastEnd = (new DateTimeImmutable('-8 days'))->format('Y-m-d');

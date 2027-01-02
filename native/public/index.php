@@ -79,13 +79,13 @@ try {
                         );
                         $promoCode = trim((string) ($_POST['promo_code'] ?? ''));
                         if ($promoCode !== '') {
-                            $promoQuery = $db->prepare('SELECT * FROM promos WHERE code = ? AND active = 1 AND valid_until >= ?');
-                            $promoQuery->execute([strtoupper($promoCode), $start]);
+                            $promoQuery = $db->prepare('SELECT * FROM promos WHERE code = ? AND provider_id = ? AND active = 1 AND valid_until >= ?');
+                            $promoQuery->execute([strtoupper($promoCode), $vehicle->getIdPenyedia(), $start]);
                             $promoRow = $promoQuery->fetch();
                             if (!$promoRow) {
                                 throw new InvalidArgumentException('Kode promo tidak valid atau sudah kedaluwarsa.');
                             }
-                            $promo = new Promo($promoRow['code'], (float) $promoRow['discount_percent'], $promoRow['valid_until'], (bool) $promoRow['active']);
+                            $promo = new Promo($promoRow['code'], (float) $promoRow['discount_percent'], $promoRow['valid_until'], (int) $promoRow['provider_id'], (bool) $promoRow['active']);
                             $booking->terapkanPromo($promo, $promoCode);
                         }
                         $insertBooking = $db->prepare('INSERT INTO bookings (user_id, vehicle_id, start_date, end_date, duration_days, pickup_required, pickup_fee, promo_code, total_cost, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
@@ -197,6 +197,36 @@ try {
                     redirect(app_url(['halaman' => 'admin']));
                 }
 
+                if ($action === 'create_promo' && $user instanceof PenyediaJasa) {
+                    $userCheck = $db->prepare('SELECT verification_status FROM users WHERE id = ?');
+                    $userCheck->execute([$user->getIdPengguna()]);
+                    if ($userCheck->fetchColumn() !== Kendaraan::STATUS_VERIFIED) {
+                        throw new RuntimeException('Akun rental harus terverifikasi sebelum membuat kode promo.');
+                    }
+                    $promoCode = strtoupper(trim((string) ($_POST['code'] ?? '')));
+                    if (!preg_match('/\A[A-Z0-9][A-Z0-9_-]{2,31}\z/', $promoCode)) {
+                        throw new InvalidArgumentException('Kode promo harus terdiri dari 3–32 karakter: huruf, angka, tanda hubung, atau garis bawah.');
+                    }
+                    $discountInput = (string) ($_POST['discount_percent'] ?? '');
+                    if (!is_numeric($discountInput)) {
+                        throw new InvalidArgumentException('Persentase diskon harus berupa angka antara 0 dan 100.');
+                    }
+                    $discountPercent = (float) $discountInput;
+                    if (!is_finite($discountPercent) || $discountPercent <= 0 || $discountPercent > 100) {
+                        throw new InvalidArgumentException('Persentase diskon harus lebih dari 0 dan maksimal 100.');
+                    }
+                    $validUntil = (string) ($_POST['valid_until'] ?? '');
+                    $expiryDate = DateTimeImmutable::createFromFormat('!Y-m-d', $validUntil);
+                    if (!$expiryDate || $expiryDate->format('Y-m-d') !== $validUntil || $validUntil < date('Y-m-d')) {
+                        throw new InvalidArgumentException('Tanggal kedaluwarsa harus hari ini atau tanggal mendatang.');
+                    }
+                    $promo = new Promo($promoCode, $discountPercent, $validUntil, (int) $user->getIdPengguna());
+                    $insert = $db->prepare('INSERT INTO promos (code, discount_percent, valid_until, active, provider_id) VALUES (?, ?, ?, 1, ?)');
+                    $insert->execute([$promo->getKode(), $promo->getPersentaseDiskon(), $validUntil, $user->getIdPengguna()]);
+                    $_SESSION['flash'] = 'Kode promo berhasil dibuat untuk kendaraan Anda.';
+                    redirect(app_url(['halaman' => 'dashboard']));
+                }
+
                 if ($action === 'add_vehicle' && $user instanceof PenyediaJasa) {
                     $userCheck = $db->prepare('SELECT verification_status FROM users WHERE id = ?');
                     $userCheck->execute([$user->getIdPengguna()]);
@@ -243,7 +273,9 @@ try {
         }
     }
 } catch (PDOException $exception) {
-    if (str_contains($exception->getMessage(), 'UNIQUE constraint failed: reviews.booking_id')) {
+    if (str_contains($exception->getMessage(), 'UNIQUE constraint failed: promos.code')) {
+        $error = 'Kode promo sudah digunakan. Silakan pilih kode lain.';
+    } elseif (str_contains($exception->getMessage(), 'UNIQUE constraint failed: reviews.booking_id')) {
         $error = 'Ulasan untuk pemesanan ini sudah pernah dikirim.';
     } else {
         error_log($exception->__toString());

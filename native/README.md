@@ -43,4 +43,6 @@ Aplikasi PHP native 8.x dengan PDO SQLite untuk rental mobil dan motor. Aplikasi
 
 Pemesanan mengunci transaksi SQLite saat pengecekan bentrok tanggal. Pembayaran digital dicatat dengan status `pending` sampai admin memeriksa bukti; ulasan hanya dapat dikirim untuk pesanan yang selesai dan lunas. Unggahan gambar dibatasi ke JPG/PNG/WEBP dan 5 MB.
 
+Penyedia rental terverifikasi dapat membuat kode promo sendiri dari dashboard. Kode tersebut berlaku untuk semua kendaraan milik penyedia yang membuatnya, memiliki tanggal kedaluwarsa, dan tidak dapat digunakan pada kendaraan penyedia lain.
+
 Jalankan pemeriksaan sederhana dengan `php native\tests\run.php`.

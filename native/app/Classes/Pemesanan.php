@@ -70,7 +70,7 @@ class Pemesanan
 
     public function terapkanPromo(Promo $promo, string $kode): float
     {
-        if (!$promo->isValid($kode, $this->tanggalMulai)) {
+        if (!$promo->isValid($kode, $this->tanggalMulai, $this->kendaraan->getIdPenyedia())) {
             throw new InvalidArgumentException('Kode promo tidak valid atau sudah kedaluwarsa.');
         }
         $this->kodePromo = $promo->getKode();
