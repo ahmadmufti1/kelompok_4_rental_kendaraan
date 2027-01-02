@@ -23,7 +23,6 @@ $bookings = $statement->fetchAll();
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
                         <h2 class="text-lg font-bold text-slate-900"><?= e($booking['vehicle_name']) ?></h2>
-                        <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"><?= e($booking['status'] === 'completed' ? 'Selesai' : ucfirst($booking['status'])) ?></span>
                         <span class="rounded-full px-2.5 py-1 text-xs font-medium <?= $booking['payment_status'] === 'paid' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900' ?>"><?= e($booking['payment_status'] === 'paid' ? 'Lunas' : 'Menunggu pembayaran') ?></span>
                     </div>
                     <p class="mt-2 text-sm text-slate-600"><?= e($booking['start_date']) ?> – <?= e($booking['end_date']) ?> · <?= e($booking['duration_days']) ?> hari · <?= e($booking['category']) ?></p>
